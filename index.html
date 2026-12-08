@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Conwy Diners API Test</title></head><body style="max-width:640px;margin:20px auto;padding:12px"><div style="font:16px system-ui;padding:20px;color:#173c30;background:#f5f8f5;border-radius:12px">
+<h2>Conwy Diners API test</h2>
+<p>This test uses fictional data only.</p>
+<p id="token" role="status"></p>
+<label for="api">Test Apps Script deployment address</label>
+<input id="api" type="url" style="display:block;width:100%;box-sizing:border-box;margin:8px 0;padding:10px" placeholder="Paste the /exec URL">
+<button id="read" style="padding:12px;margin:5px">Read test data</button>
+<button id="save" style="padding:12px;margin:5px">Save test booking</button>
+<pre id="result" role="status" style="white-space:pre-wrap;overflow-wrap:anywhere">Ready to test.</pre>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const queryToken = new URLSearchParams(location.search).get('token');
+const fragmentToken = new URLSearchParams(location.hash.slice(1)).get('token');
+$('token').textContent = queryToken === 'CDTEST123' || fragmentToken === 'CDTEST123'
+  ? 'PASS — dummy invitation token received.'
+  : 'No dummy invitation token received. Append #token=CDTEST123 to the page address.';
+
+async function test(save) {
+  const url = $('api').value.trim();
+  if (!/^https:\/\/script\.google\.com\/macros\/s\/[\w-]+\/exec$/.test(url)) {
+    $('result').textContent = 'Enter the test deployment URL ending in /exec.';
+    return;
+  }
+  $('read').disabled = $('save').disabled = true;
+  $('result').textContent = 'Contacting Google…';
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 25000);
+  try {
+    const response = await fetch(url, {
+      method:save?'POST':'GET', credentials:'omit', redirect:'follow',
+      ...(save ? {headers:{'Content-Type':'text/plain'},body:'save-test-booking'} : {}),
+      signal:controller.signal
+    });
+    const raw = await response.text();
+    const data = JSON.parse(raw);
+    if (!response.ok || !data.ok) throw new Error(data.message || 'HTTP '+response.status);
+    $('result').textContent = JSON.stringify(data,null,2);
+  } catch (error) {
+    $('result').textContent = 'Request failed: '+error.message+'\nIf saving, check row 2 in the test sheet before retrying; the write may have succeeded even if the browser blocked the response.';
+  } finally {
+    clearTimeout(timeout);
+    $('read').disabled = $('save').disabled = false;
+  }
+}
+$('read').onclick = () => test(false);
+$('save').onclick = () => test(true);
+</script>
+</body></html>
