@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>Reply to your invitation · Conwy Diners</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f6f5ef;color:#20382f;font:17px/1.5 system-ui,sans-serif}main{margin:5vh auto;width:min(94%,550px);background:white;border-radius:16px;overflow:hidden;border:1px solid #dae2db}header{background:#245c50;color:white;padding:18px 6%;font:25px Georgia}article{padding:5% 6%}h1{font:29px/1.2 Georgia;margin:0 0 10px}p{margin:12px 0}fieldset{border:0;padding:0;margin:15px 0;min-width:0}legend,label{display:block;font-weight:600}fieldset label{padding:8px;background:#eff6f2;border-radius:8px;margin-top:6px;font-weight:400}input{width:20px;height:20px;vertical-align:middle;accent-color:#245c50}button,select,textarea{font:inherit;padding:12px;border:1px solid #8da99c;border-radius:8px;display:block;width:100%;margin:6px 0 15px;color:inherit;background:white}button{background:#245c50;color:white;font-weight:600;cursor:pointer}button:disabled{opacity:.65}a{color:#245c50}small{display:block;color:#475e55}#status{font-weight:600}#status:empty{margin:0}
+</style></head><body><main><header>Conwy Diners</header><article>
+<h1 id="title">Your invitation</h1><strong id="date"></strong>
+<form hidden id="form">
+<p>Sorry you can’t join us this time. If you’d like to tell us why, it’ll help us plan future dinners.</p>
+<fieldset id="people"><legend>Who can’t make it?</legend></fieldset>
+<label for="reason">Reason (optional)</label><select id="reason"><option value="">Choose a reason</option></select>
+<label for="note">Anything else? (optional)</label><textarea id="note" maxlength="500" rows="3"></textarea>
+<small>Only the organisers see your feedback. We’ll stop booking reminders for the selected diners for this dinner only. A shared inbox may still receive a reminder for someone else.</small>
+<button id="save">Confirm I can’t attend</button></form>
+<p role="status" id="status">Checking your invitation…</p>
+<a hidden id="book">View or change your booking</a>
+</article></main>
+<script>
+const $=id=>document.getElementById(id),token=new URLSearchParams(location.hash.slice(1)).get('token');
+let revision;
+async function request(action,data={}){
+ const resp=await fetch('https://script.google.com/macros/s/AKfycbzENGlAzq-R55B4lqOKcQncs7zhuF2q1ZoPs4SixOFzr_KBiC5j1KC_6MVhz2MzSRYy/exec',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify({action,token,...data})});
+ const json=await resp.json();if(!json.ok)throw Error('unavailable');return json.result;
+}
+async function start(){
+ if(!/^[a-f0-9]{64}$/.test(token||''))throw Error();
+ $('book').href='booking.html#token='+token;$('book').hidden=false;
+ const d=await request('declineView');revision=d.revision;
+ $('title').textContent=d.title;$('date').textContent=d.date;
+ for(const r of d.reasons)$('reason').add(new Option(r,r));
+ for(const m of d.diners){
+  const label=document.createElement('label'),box=document.createElement('input');
+  box.type='checkbox';box.value=m.id;box.disabled=m.blocked||m.declined;box.checked=!box.disabled&&d.diners.length===1;
+  label.append(box,' '+m.name+(m.blocked?' — booked or pending':m.declined?' — already declined':''));$('people').append(label);
+ }
+ const available=d.diners.some(m=>!m.blocked&&!m.declined);
+ $('form').hidden=!available;
+ $('status').textContent=available?'':d.diners.some(m=>m.blocked)?'There’s a booking or request for this dinner. Please use the booking link to check it.':'You’ve already declined. Changed your mind? You can still book before the deadline.';
+}
+$('form').onsubmit=async e=>{
+ e.preventDefault();if($('save').disabled)return;
+ const ids=Array.from(document.querySelectorAll('#people input:checked'),b=>b.value);
+ if(!ids.length){$('status').textContent='Please select who can’t attend.';return}
+ $('save').disabled=true;$('status').textContent='Saving your reply…';
+ try{
+ const r=await request('declineSave',{revision,ids,reason:$('reason').value||'Prefer not to say',note:$('note').value});
+ if(!r.saved)throw Error();
+ $('form').hidden=true;$('title').textContent='Thanks for letting us know';
+ $('status').textContent='We’ve recorded your reply. '+(r.remaining?'The other diner can still reply using the invitation and may receive a reminder. ':'There’ll be no more booking reminders for this dinner. ')+'Changed your mind? You can still book before the deadline.';
+ $('book').textContent='Book a place instead';
+ }catch(err){$('status').textContent='We couldn’t confirm your reply. Reopen the invitation to check before trying again, or contact the organiser.';}
+};
+start().catch(()=>{$('status').textContent='We couldn’t open this invitation. Check that bookings are still open or contact the organiser.'});
+</script></body></html>
