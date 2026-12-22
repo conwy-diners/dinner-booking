@@ -66,11 +66,12 @@ function paintMenuInformation(d){
  const host=el('menuInformation'),choiceFooter=el('choiceMenuFooter');host.replaceChildren();host.hidden=true;choiceFooter.replaceChildren();choiceFooter.hidden=true;
  if(!d?.event||['Cancelled','Postponed','Pending'].includes(d.event.status)||!Array.isArray(d.packages)||!d.packages.length)return;
  const fixed=attendanceOnly(d.packages);
- const notes=d.packages.filter(p=>typeof p.notes==='string'&&p.notes.trim());
+ const header=typeof d.menuHeader==='string'?d.menuHeader.trim():'',notes=d.packages.filter(p=>typeof p.notes==='string'&&p.notes.trim()&&p.notes!==header);
  if(!fixed)choiceFooter.hidden=!addMenuFooter(choiceFooter,d.menuFooter);
- if(!fixed&&!notes.length)return;
+ if(!fixed&&!notes.length&&!header)return;
  const add=(tag,text,cls='')=>{const node=document.createElement(tag);node.textContent=text;if(cls)node.className=cls;host.append(node);return node;};
  add('h2','Menu information');
+ if(header)add('p',header,'information-package-note');
  if(fixed){
   add('p','No advance dish choices are needed. Book your place and let us know of any dietary requirements.','menu-explanation');
   if(notes.length)add('p',notes[0].notes,'information-package-note');
